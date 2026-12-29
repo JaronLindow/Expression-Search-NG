@@ -1,0 +1,99 @@
+<!--
+/*
+ * License:  see License.txt
+ * Code addtions for TB 78 or later: Creative Commons (CC BY-ND 4.0):
+ *      Attribution-NoDerivatives 4.0 International (CC BY-ND 4.0) 
+ 
+ * Contributors:  see Changes.txt
+ */
+
+-->
+
+<html>
+
+<style>
+  .button {
+    height: 18px;
+    background-color: lightgrey;
+    /* Green */
+    border: none;
+    color: black;
+    /*padding: 8px;*/
+    text-align: center;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 12px;
+    margin: 4px 2px;
+    cursor: pointer;
+
+  }
+
+  .button1 {
+    border-radius: 2px;
+  }
+
+  .button2 {
+    border-radius: 4px;
+  }
+
+  .button3 {
+    border-radius: 8px;
+  }
+
+  .button4 {
+    border-radius: 12px;
+  }
+
+  .button5 {
+    border-radius: 50%;
+  }
+
+
+  .vl {
+    border-left: 6px solid green;
+    margin-right: 4px;
+
+  }
+</style>
+
+
+
+
+<head>
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+  <title>Search History - Expression Search</title>
+
+
+
+
+</head>
+
+<body lang=DE>
+  <div>
+
+    <label for="pet-select">Choose a pet:</label>
+
+    <select name="pets" id="pet-select" autofocus size = 6>
+      <option value="dog">Dog</option>
+      <option value="cat">Cat</option>
+      <option value="hamster">Hamster</option>
+      <option value="parrot">Parrot</option>
+      <option value="spider">Spider</option>
+      <option value="goldfish">Goldfish</option>
+    </select>
+
+
+    <div style="display:none"> Scroll messagelist up or down: <button class="button ">Up</button> <button
+        class="button ">Down</button>
+      <hr>
+    </div>
+
+
+
+  </div>
+
+
+  <script type="application/javascript" src="searchops.js"></script>
+</body>
+
+</html>

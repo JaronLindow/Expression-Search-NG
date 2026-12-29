@@ -1,0 +1,157 @@
+[
+  {
+    "namespace": "ExpressionSearch",
+    "functions": [
+      {
+        "name": "init",
+        "type": "function",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "initPrefs",
+        "type": "function",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "getNotes",
+        "type": "function",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "setSearchValue",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "searchValue",
+            "type": "string",
+            "description": "text into searchbox"
+          }
+        ]
+      },
+      {
+        "name": "addExpressionSearchFilter",
+        "type": "function",
+        "async": true,
+        "parameters": []
+      },
+      {
+        "name": "initWindow",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "windowId",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "insertSearchbox",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "tabId",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "initTab",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "windowId",
+            "type": "integer"
+          }
+        ]
+      },
+      
+            {
+        "name": "showVirtualFolderSearchBtn",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "tabId",
+            "type": "integer"
+          },
+          {
+            "name": "show",
+            "type": "boolean"
+          }
+        ]
+      },
+
+      {
+        "name": "setXNoteInstalled",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "setXNoteInstalled",
+            "type": "boolean"
+          }
+        ]
+      },
+      {
+        "name": "initAnotherTab",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "windowId",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "setSearchValueIfSticky",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "lastSearchvalue",
+            "type": "string",
+            "description": "lastSearchvalue"
+          }
+        ]
+      },
+      {
+        "name": "loadAnotherTab",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "windowId",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "scrollMessageList",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "windowId",
+            "type": "integer"
+          },
+          {
+            "name": "upDown",
+            "type": "integer"
+          },
+          {
+            "name": "select",
+            "type": "integer"
+          }
+        ]
+      }
+    ]
+  }
+]

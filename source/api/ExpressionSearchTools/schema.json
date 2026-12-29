@@ -1,0 +1,109 @@
+[
+  {
+    "namespace": "ExpressionSearchTools",
+    "functions": [
+      {
+        "name": "setXNote",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "description": "id"
+          },
+          {
+            "name": "note",
+            "type": "any",
+            "description": "note text"
+          }
+        ]
+      },
+      {
+        "name": "deleteXNote",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "description": "id"
+          }
+        ]
+      },
+      {
+        "name": "initWindow",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "windowId",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "bindUI",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "windowId",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "loadAnotherTab",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "windowId",
+            "type": "integer"
+          }
+        ]
+      },
+      {
+        "name": "openSearchInTab",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string"
+          },
+          {
+            "name": "folderPath",
+            "type": "string"
+          }
+        ]
+      },
+      {
+      "name": "addCalendarSearch",
+      "type": "function",
+      "async": true,
+      "parameters": [
+        {
+          "name": "tabId",
+          "type": "integer"
+        }
+
+      ]
+    },
+      {
+      "name": "addTaskSearch",
+      "type": "function",
+      "async": true,
+      "parameters": [
+        {
+          "name": "tabId",
+          "type": "integer"
+        }
+
+      ]
+    }
+      
+    ]
+  }
+]
