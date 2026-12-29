@@ -500,6 +500,7 @@ export var ExpressionSearchChrome = {
     win._expression_search.hookedFunctions.forEach(hooked => hooked.unweave());
     // 2026-12-29 - put a moved quick filter bar back into the mail pane before the clean-up below
     try {
+      me.applyHideAll(win.document, true); // 2026-12-29 - show the pin, drop-down and filter buttons again
       let moved = win.document.getElementById(me.needMoveId);
       let home = win.document._expression_search_home;
       if (moved && home && moved.ownerDocument != win.document) {
@@ -682,6 +683,39 @@ export var ExpressionSearchChrome = {
           }
         }
       }
+    }
+    this.applyHideAll(document);
+  },
+
+  // 2026-12-29 - "Hide icons & labels" (showbuttonlabel 3) did nothing since the id
+  // quick-filter-bar-collapsible-buttons went away in Thunderbird 115. It hides the filter buttons again.
+  // With the bar moved to the main window it also hides the pin and the drop-down and puts the rest in one
+  // row: the moved bar is a block there and took three rows of the toolbar (pin / search box / buttons).
+  // With reset = true (unload) everything set here is cleared.
+  applyHideAll: function (document, reset) {
+    try {
+      let bar = document.getElementById(ExpressionSearchChrome.needMoveId);
+      if (!bar || !bar.style) return;
+      let hideAll = !reset && ExpressionSearchChrome.options.showbuttonlabel == 3;
+      let compact = hideAll && bar.ownerDocument != document;
+      let group = bar.querySelector('.quickFilterButtons');
+      if (group) group.style.display = hideAll ? 'none' : '';
+      for (let id of ['qfb-sticky', 'qfd-dropdown']) {
+        let node = bar.querySelector('#' + id);
+        if (node) node.style.display = compact ? 'none' : '';
+      }
+      bar.style.display = compact ? 'flex' : '';
+      bar.style.alignItems = compact ? 'center' : '';
+      bar.style.gap = compact ? '6px' : '';
+      bar.style.flex = compact ? '0 0 auto' : ''; // keep the width below: the toolbar would shrink it to the minimum
+      let box = bar.querySelector('#' + ExpressionSearchChrome.textBoxDomId);
+      if (box) {
+        box.style.width = compact ? 'clamp(280px, 30vw, 480px)' : '';
+        box.style.flex = compact ? '0 0 auto' : ''; // the add-on's own sheet gives the box flex: 1, which would replace the width
+      }
+      ExpressionSearchLog.info("hide icons & labels:", hideAll ? (compact ? "on, one row in the main window" : "on") : "off");
+    } catch (err) {
+      ExpressionSearchLog.logException(err);
     }
   },
 
