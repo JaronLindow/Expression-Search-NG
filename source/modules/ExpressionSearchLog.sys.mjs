@@ -13,17 +13,20 @@ export var ExpressionSearchLog = {
     this.verbose = verbose;
   },
 
+  // 2026-12-29 - every line starts with the same words, so the error console can be filtered on them
+  prefix: "Expression Search:",
+
   info: function (...msg) {
     if (!this.verbose) return;
-    console.info(...msg);
+    console.info(this.prefix, ...msg);
   },
 
   log: function (...msg) {
     if (!this.verbose) return;
-    console.log(...msg);
+    console.log(this.prefix, ...msg);
   },
 
   logException: function (e) {
-    console.error(e);
+    console.error(this.prefix, e);
   },
 };

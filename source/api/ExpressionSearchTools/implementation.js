@@ -869,17 +869,23 @@
 
   function waitForElement(selector, document) {
     //    console.log("waitForElem");
+    // 2026-12-29 - also find a part of the quick filter bar after the bar was moved to the main
+    // window (toolbar layout: only the lookup by id sees it), and take MutationObserver from the document's
+    // window: it does not exist in this script ("MutationObserver is not defined")
+    const find = () => document.querySelector(selector) || (selector.startsWith("#") ? document.getElementById(selector.slice(1)) : null);
     return new Promise(resolve => {
-      if (document.querySelector(selector)) {
+      let found = find();
+      if (found) {
         //        console.log("found:", selector);
-        return resolve(document.querySelector(selector));
+        return resolve(found);
       }
 
-      let observer = new MutationObserver(mutations => {
-        if (document.querySelector(selector)) {
+      let observer = new document.defaultView.MutationObserver(mutations => {
+        let node = find();
+        if (node) {
           //          console.log("found:", selector);
           observer.disconnect();
-          resolve(document.querySelector(selector));
+          resolve(node);
         }
       });
 

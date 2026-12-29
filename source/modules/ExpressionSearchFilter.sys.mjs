@@ -954,10 +954,9 @@ export var ExpressionSearchFilter = {
   onCommand: function (aState, aNode, aEvent, aDocument) { // may get skipped when init, but appendTerms get called
     let text = aNode.value.length ? aNode.value : null;
 
-    let wind = Services.wm.getMostRecentWindow("mail:3pane");
-    let about3Pane = wind.gTabmail.currentAbout3Pane;
-    let resBox = about3Pane.document.getElementById("qfb-results-label");
-    resBox.textContent = "searching";
+    // 2026-12-29 - use the document this command came from; the label may be missing
+    let resBox = aDocument ? aDocument.getElementById("qfb-results-label") : null;
+    if (resBox) resBox.textContent = "searching";
 
     //    console.log("txt", text);
     aState = aState || {}; // or will be no search.
@@ -976,6 +975,7 @@ export var ExpressionSearchFilter = {
     }
     if (!needSearch && ExpressionSearchChrome.isEnter && ExpressionSearchChrome.options.select_msg_on_enter) // else the first message will be selected in reflectInDom
       ExpressionSearchChrome.selectFirstMessage(aDocument.defaultView, true);
+    ExpressionSearchLog.info("search box changed to", JSON.stringify(text), needSearch ? "- searching" : "- no new search"); // 2026-12-29 - verbose option
     return [aState, needSearch];
   },
 
@@ -998,11 +998,27 @@ export var ExpressionSearchFilter = {
     if (aFilterValue && aFilterValue.text)
       desiredValue = aFilterValue.text;
     //   console.log("desval",desiredValue);
-    if (aNode.value != desiredValue && !aFromPFP)
+    // 2026-12-29 - a moved box (toolbar layout) that has the focus is being typed in. Thunderbird's
+    // own guard against overwriting it only knows the mail pane's document, so older text came back over the typing.
+    let typingInMovedBox = false;
+    try {
+      typingInMovedBox = aNode.ownerDocument != aDocument && aNode.ownerDocument.activeElement == aNode && !!aNode.value;
+    } catch (err) { }
+    if (aNode.value != desiredValue && !aFromPFP && !typingInMovedBox)
       aNode.overrideSearchTerm(desiredValue)
     //      aNode.value = desiredValue;
 
     ExpressionSearchChrome.showHideHelp(aDocument.defaultView, false);
+
+    // 2026-12-29 - a results label that was moved out of this document (toolbar layout) is no
+    // longer translated by this document: do it here, or the label stays at "searching"
+    try {
+      let resLabel = aDocument.getElementById("qfb-results-label");
+      if (resLabel && resLabel.ownerDocument != aDocument) {
+        if (resLabel.hasAttribute("data-l10n-id")) aDocument.l10n.translateElements([resLabel]).catch(() => { });
+        else if (resLabel.textContent == "searching") resLabel.textContent = "";
+      }
+    } catch (err) { }
 
     let total = Object.keys(haveBodyMapping).length;
     if (total && aNode.value != '') {

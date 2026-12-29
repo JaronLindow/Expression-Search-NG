@@ -494,10 +494,26 @@ export var ExpressionSearchChrome = {
     let index = me.three_panes.indexOf(win);
     if (index >= 0) me.three_panes.splice(index, 1);
     let threadPane = win.document.getElementById("threadTree");
-    if (threadPane && threadPane.RemoveEventListener) {
-      threadPane.RemoveEventListener("contextmenu", me.onContextMenu, true);
+    if (threadPane && threadPane.removeEventListener) { // 2026-12-29 - was RemoveEventListener: never ran
+      threadPane.removeEventListener("contextmenu", me.onContextMenu, true);
     }
     win._expression_search.hookedFunctions.forEach(hooked => hooked.unweave());
+    // 2026-12-29 - put a moved quick filter bar back into the mail pane before the clean-up below
+    try {
+      let moved = win.document.getElementById(me.needMoveId);
+      let home = win.document._expression_search_home;
+      if (moved && home && moved.ownerDocument != win.document) {
+        home.parent.insertBefore(moved, home.next && home.next.parentNode == home.parent ? home.next : null);
+      }
+      let qfb = win.document.getElementById('quick-filter-bar');
+      if (qfb) qfb.classList.remove('resetHeight');
+      if (!moved || moved.ownerDocument == win.document) { // keep the lookup when the bar could not be put back
+        me.removeMovedLookup(win.document);
+        delete win.document._expression_search_home;
+      }
+    } catch (err) {
+      ExpressionSearchLog.logException(err);
+    }
     let doc = win.document;
     //  console.log("nodes", win._expression_search.createdElements);
     for (let node of win._expression_search.createdElements) {
@@ -572,10 +588,48 @@ export var ExpressionSearchChrome = {
         reference = document.getElementById('tabbar-toolbar');
         showFilterBarButton.hidden = true;
       }
-      let toolbar = doc.getElementById(dest);
+      // 2026-12-29 - the bar leaves the mail pane's document here. Thunderbird and this
+      // add-on look its parts up by id in the mail pane's document; those lookups came back empty, the
+      // filter was never connected and typing a search did nothing. Remember where the bar came from,
+      // let the mail pane's document also find ids inside the moved bar, and put the bar back for option 0.
+      // The place the bar came from is kept on the document itself: it has to outlive win._expression_search.
       let needMove = document.getElementById(ExpressionSearchChrome.needMoveId);
-      let oldBox = needMove.parentNode.removeChild(needMove);
-      toolbar.insertBefore(oldBox, reference);
+      let done = false;
+      try {
+        if (needMove && this.options.move2bar == 0) {
+          let home = document._expression_search_home;
+          if (home && needMove.ownerDocument != document) {
+            let next = home.next && home.next.parentNode == home.parent ? home.next : null;
+            home.parent.insertBefore(needMove, next);
+          }
+          if (needMove.ownerDocument == document) ExpressionSearchChrome.removeMovedLookup(document);
+          done = true;
+        } else if (needMove) {
+          let toolbar = doc.getElementById(dest);
+          if (toolbar) {
+            if (!document._expression_search_home && needMove.ownerDocument == document) {
+              document._expression_search_home = { parent: needMove.parentNode, next: needMove.nextSibling };
+            }
+            if (reference && reference.parentNode != toolbar) reference = null;
+            toolbar.insertBefore(needMove, reference);
+            ExpressionSearchChrome.installMovedLookup(document, needMove);
+            done = true;
+          }
+        }
+      } catch (err) {
+        ExpressionSearchLog.logException(err);
+      }
+      if (!done && this.options.move2bar != 0 && needMove && needMove.ownerDocument == document) {
+        // the bar could not be moved: show it in its own place again, so searching still works
+        qfb.classList.remove('resetHeight');
+        if (showFilterBarButton) showFilterBarButton.hidden = false;
+        win._expression_search.savedPosition = 0;
+        console.error("Expression Search: the search box could not be moved to '" + dest + "' and stays in the quick filter bar. "
+          + "To stop this message, choose the quick filter bar as the box position in the add-on's options.");
+      }
+      // 2026-12-29 - verbose option: where the bar ended up
+      ExpressionSearchLog.info("box position option", this.options.move2bar, done ? "applied;" : "NOT applied;", "the bar is in",
+        needMove ? (needMove.ownerDocument == document ? "the mail pane" : "the main window") : "no document (bar not found)");
     }
 
     let spacer = document.getElementById('qfb-filter-bar-spacer');
@@ -631,9 +685,76 @@ export var ExpressionSearchChrome = {
     }
   },
 
-  hideUpsellPanel: function (win) {
-    let panel = win.document.getElementById("qfb-text-search-upsell");
-    if (panel.state == "open")
+  // 2026-12-29 - see refreshFilterBar: lookups by id in the mail pane's document also search
+  // the quick filter bar after it was moved to the main window
+  installMovedLookup: function (doc, moved) {
+    if (!doc || !moved) return;
+    doc._expression_search_moved = moved;
+    if (doc._expression_search_getElementById) return;
+    let orig = doc.getElementById;
+    doc._expression_search_getElementById = orig;
+    doc.getElementById = function (id) {
+      let node = orig.call(doc, id);
+      if (node) return node;
+      try { // Thunderbird itself calls this all the time: whatever goes wrong below, give its own answer
+        let bar = doc._expression_search_moved;
+        if (!bar || bar.ownerDocument == doc) return node;
+        if (bar.id == id) return bar;
+        return bar.querySelector("#" + doc.defaultView.CSS.escape(String(id)));
+      } catch (err) {
+        return node;
+      }
+    };
+  },
+
+  removeMovedLookup: function (doc) {
+    if (!doc || !doc._expression_search_getElementById) return;
+    delete doc.getElementById;
+    delete doc._expression_search_getElementById;
+    delete doc._expression_search_moved;
+  },
+
+  // 2026-12-29 - the mail pane's window, also for an event that comes from the main window (moved bar)
+  paneOf: function (win, node) {
+    try {
+      if (win && win.threadTree) return win;
+      let tabmail = win.browsingContext.topChromeWindow.gTabmail;
+      if (node) { // the mail tab whose moved bar holds this element
+        for (let info of tabmail.tabInfo) {
+          try {
+            if (info.mode.name != "mail3PaneTab") continue;
+            let bar = info.chromeBrowser.contentWindow.document._expression_search_moved;
+            if (bar && bar.contains(node)) return info.chromeBrowser.contentWindow;
+          } catch (err) { }
+        }
+      }
+      let pane = tabmail.currentAbout3Pane;
+      if (!pane) {
+        let info = tabmail.tabInfo.find(t => t.mode.name == "mail3PaneTab");
+        if (info) pane = info.chromeBrowser.contentWindow;
+      }
+      if (pane) return pane;
+    } catch (err) { }
+    return win;
+  },
+
+  // 2026-12-29 - an element of the mail pane, also when asked from the main window (moved bar)
+  findInPane: function (win, id, from) {
+    let node = null;
+    try { node = win.document.getElementById(id); } catch (err) { }
+    if (!node) {
+      try {
+        let pane = ExpressionSearchChrome.paneOf(win, from);
+        if (pane && pane != win) node = pane.document.getElementById(id);
+      } catch (err) { }
+    }
+    return node;
+  },
+
+  hideUpsellPanel: function (win, from) {
+    // 2026-12-29 - the panel stays in the mail pane and may be missing: was "panel is null" on every key
+    let panel = ExpressionSearchChrome.findInPane(win, "qfb-text-search-upsell", from);
+    if (panel && panel.state == "open")
       panel.hidePopup();
   },
 
@@ -724,7 +845,7 @@ export var ExpressionSearchChrome = {
 
 
       //debugger;
-      let panel = win.document.getElementById("qfb-text-search-upsell");
+      let panel = me.findInPane(win, "qfb-text-search-upsell", this); // 2026-12-29 - panel is in the mail pane
       if (typeof (searchValue) != 'undefined' && searchValue != '') {
         //        console.log("ES", searchValue);
         //!!!!!
@@ -741,7 +862,7 @@ export var ExpressionSearchChrome = {
           });
           this.dispatchEvent(searchEvent);
 
-        } else if (GlodaIndexer.enabled && (panel.state == "open" || event.shiftKey || searchValue.toLowerCase().indexOf('g:') == 0)) { // gloda
+        } else if (GlodaIndexer.enabled && ((panel && panel.state == "open") || event.shiftKey || searchValue.toLowerCase().indexOf('g:') == 0)) { // gloda
           searchValue = ExpressionSearchFilter.expression2gloda(searchValue);
           if (searchValue != '') {
             //this._fireCommand(this); // just for selection, but no use as TB will unselect it
@@ -773,17 +894,17 @@ export var ExpressionSearchChrome = {
         }
       }
     } // end of IsEnter
-    me.hideUpsellPanel(win); // hide the panel when key press
+    me.hideUpsellPanel(win, this); // hide the panel when key press
     // -- Keypresses for focus transferral
 
     if (event && (event.code == "ArrowDown") && !event.altKey) {
       //    if ( event && event.DOM_VK_DOWN && ( event.keyCode == event.DOM_VK_DOWN ) && !event.altKey )
       //      console.log("win-arrowdown", win);
-      me.selectFirstMessage(win, true);
+      me.selectFirstMessage(me.paneOf(win, this), true); // 2026-12-29 - message list is in the mail pane
     }
     else if ((typeof (searchValue) == 'undefined' || searchValue == '') && event && (event.code == "Escape") && !event.altKey && !event.ctrlKey)
       //    else if ( ( typeof(searchValue) == 'undefined' || searchValue == '' ) && event && event.DOM_VK_ESCAPE && ( event.keyCode == event.DOM_VK_ESCAPE ) && !event.altKey && !event.ctrlKey )
-      me.selectFirstMessage(win); // no select message, but select pane
+      me.selectFirstMessage(me.paneOf(win, this)); // no select message, but select pane
     //else if (  event.altKey && ( event.ctrlKey || event.metaKey ) && event.keyCode == event.DOM_VK_LEFT ) // Ctrl + <-- not works when focus in textbox
     //115  me.back2OriginalFolder(win);
     else me.onTokenChange.apply(this, [event]);
@@ -803,7 +924,7 @@ export var ExpressionSearchChrome = {
 
   onSearchBarBlur: function (event) {
     let win = ExpressionSearchChrome.getWinFromEvent(event);
-    ExpressionSearchChrome.hideUpsellPanel(win);
+    ExpressionSearchChrome.hideUpsellPanel(win, event.currentTarget);
     ExpressionSearchChrome.isFocus = false;
     ExpressionSearchChrome.showHideHelp(win, false);
   },
@@ -2026,16 +2147,38 @@ export var ExpressionSearchChrome = {
       QuickFilterManager.textBoxDomId = ExpressionSearchFilter.domId;
       ExpressionSearchChrome.filterAdded = true;
       win.quickFilterBar._bindUI();
+      ExpressionSearchLog.info("filter registered and connected to the quick filter bar"); // 2026-12-29
 
 
 
     };
   },
+  // 2026-12-29 - the fault this guards against was silent: typing a search simply did nothing
+  checkConnected: function (win) {
+    try {
+      if (!win || win.closed || !win.document || typeof (win._expression_search) == 'undefined') return; // also: unloaded meanwhile
+      let box = win.document.getElementById(ExpressionSearchChrome.textBoxDomId);
+      let def = QuickFilterManager.filterDefsByName ? QuickFilterManager.filterDefsByName["expression-search-filter"] : undefined;
+      if (box && (def || !QuickFilterManager.filterDefsByName)) {
+        ExpressionSearchLog.info("self-check passed: the search box is connected; it is in", box.ownerDocument == win.document ? "the mail pane" : "the main window");
+        return;
+      }
+      console.error("Expression Search: the search box is not connected to the quick filter ("
+        + (box ? "filter not registered" : "box not found from the mail pane") + "), so typing a search will do nothing. "
+        + "Restart Thunderbird; if this message comes back, choose the quick filter bar as the box position in the add-on's options.");
+    } catch (err) { }
+  },
+
   reinstallFilters: async function (win) {
+    // 2026-12-29 - these three were used below without being set ("tabWin is not defined")
+    let tabWin = win.browsingContext.topChromeWindow;
+    let mainWnd = tabWin;
+    let tabmail = tabWin.document.getElementById("tabmail");
+    tabWin.setTimeout(() => ExpressionSearchChrome.checkConnected(win), 5000);
     async function installFilterMut(records, observer) {
       for (const record of records) {
         for (const addedNode of record.addedNodes) {
-          if (addedNode.id = "expression-search-textbox") {
+          if (addedNode.id == "expression-search-textbox") { // 2026-12-29 - was "=", which renamed the node
             //            console.log("have Id in mut");
             try {
               observerMut.disconnect();
@@ -2451,7 +2594,8 @@ export var ExpressionSearchChrome = {
 
   Load: function (win) {
     //debugger;
-    ExpressionSearchLog.setVerbose(false);
+    // 2026-12-29 - was setVerbose(false): every load switched the "verbose information" option off again
+    ExpressionSearchLog.setVerbose(!!(ExpressionSearchChrome.options && ExpressionSearchChrome.options.enable_verbose_info));
     //   console.log("win", win, win.document, win.document.documentElement,win.document.documentElement.windowtype );
     //102   let type = win.document.documentElement.getAttribute('windowtype');
     let type = win.document.URL;
@@ -2488,7 +2632,8 @@ export var ExpressionSearchChrome = {
   LoadTab: function (win) {
     // debugger;
     //  console.log("LoadTab");
-    ExpressionSearchLog.setVerbose(false);
+    // 2026-12-29 - was setVerbose(false): every load switched the "verbose information" option off again
+    ExpressionSearchLog.setVerbose(!!(ExpressionSearchChrome.options && ExpressionSearchChrome.options.enable_verbose_info));
     //   console.log("win", win, win.document, win.document.documentElement,win.document.documentElement.windowtype );
     //102   let type = win.document.documentElement.getAttribute('windowtype');
     let type = win.document.URL;

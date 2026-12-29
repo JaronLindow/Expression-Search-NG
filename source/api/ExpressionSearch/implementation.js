@@ -112,12 +112,17 @@
         //    console.log("unload windows", windows);
         while (windows.hasMoreElements()) {
           let domWindow = windows.getNext();
-          let wnd3pn = domWindow.gTabmail.tabInfo.find(
-            t => t.mode.name == "mail3PaneTab"
-          ).chromeBrowser.contentWindow;
           // unLoad() knows if the window need unloading or not.
           //102        ExpressionSearchChrome.unLoad(domWindow);
-          ExpressionSearchChrome.unLoad(wnd3pn);
+          // 2026-12-29 - every mail tab, not only the first: each one may have a moved bar to put back
+          for (let info of domWindow.gTabmail.tabInfo) {
+            if (info.mode.name != "mail3PaneTab") continue;
+            try {
+              ExpressionSearchChrome.unLoad(info.chromeBrowser.contentWindow);
+            } catch (err) {
+              Cu.reportError(err);
+            }
+          }
         }
         ExpressionSearchChrome.cleanupPrefs();
       } catch (err) {
@@ -556,7 +561,10 @@
               "resource://expressionsearch/modules/ExpressionSearchChrome.sys.mjs" + query
             );
             let searchbox = about3Pane.document.getElementById(ExpressionSearchChrome.textBoxDomId);//"qfb-qs-textbox");
-            if (searchValue == "") about3Pane.QuickFilterBar.filterer.clear();
+            // 2026-12-29 - the next line read "about3Pane.QuickFilterBar.filterer.clear()" and always threw
+            // (the object is quickFilterBar), so an empty value did nothing. Keep that outcome without the error:
+            // a working clear() here would wipe every quick filter (Unread, Tags, the pin) on each folder change.
+            if (!searchbox || searchValue == "") return;
             searchbox.overrideSearchTerm(searchValue);
             about3Pane.quickFilterBar.reflectFiltererState();//no filtername to update "expression-search-filter" and normal filter
             about3Pane.quickFilterBar.updateSearch();
